@@ -1,0 +1,1410 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="paper">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="动态漫画 · 不规则分格 · 台词逐句推进">
+<title>大学生活，正式开始。</title>
+<style>
+/* ============================================================
+   动态漫 · 不规则分格 + 格内台词交替
+   一页 2–4 个画面，画面走不规则构图，台词在同一格内逐句推进
+   ============================================================ */
+
+/* ---------- 1. tokens ---------- */
+:root {
+  --sans: "PingFang SC", "HarmonyOS Sans SC", "Noto Sans SC",
+          "Source Han Sans SC", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+  --serif: "Noto Serif SC", "Source Han Serif SC", "Songti SC", "SimSun", Georgia, serif;
+
+  --theater: #0A0A0B;
+  --theater-ink: #EDEAE3;
+  --theater-dim: #8B857C;
+
+  --s1: 4px;  --s2: 8px;  --s3: 12px; --s4: 16px;
+  --s5: 24px; --s6: 32px;
+
+  --ease-out: cubic-bezier(.22, .9, .26, 1);
+  --ease-pop: cubic-bezier(.34, 1.56, .64, 1);
+  --t-fast: .16s;
+  --t-line: .22s;
+  --t-panel: .38s;
+
+  --seam: #12110F;
+  --board: #EFEADB;
+  --ink: #12110F;
+  --ink-2: #4A4740;
+  --ink-3: #8A857A;
+  --accent: #C8FF3D;
+  --slot-line: rgba(18, 17, 15, .28);
+  --slot-fill: rgba(18, 17, 15, .05);
+  --caption-bg: #FAF7EC;
+  --caption-ink: #12110F;
+  --bubble-bg: #FFFFFF;
+  --bubble-ink: #12110F;
+  --inner-bg: #12110F;
+  --inner-ink: #F2EFE6;
+  --tag-bg: #12110F;
+  --tag-ink: #F2EFE6;
+  --sfx-line: #12110F;
+  --sfx-shadow: #12110F;
+}
+
+[data-mood="dusk"] {
+  --seam: #241A10; --board: #E7D2AE;
+  --ink: #241A10; --ink-2: #57422C; --ink-3: #8A7256;
+  --accent: #FF7A3D;
+  --slot-line: rgba(36, 26, 16, .3); --slot-fill: rgba(36, 26, 16, .06);
+  --caption-bg: #F6E7CB; --caption-ink: #241A10;
+  --bubble-bg: #FFF8EA; --bubble-ink: #241A10;
+  --inner-bg: #241A10; --inner-ink: #F6E7CB;
+  --tag-bg: #241A10; --tag-ink: #F6E7CB;
+  --sfx-line: #241A10; --sfx-shadow: #241A10;
+}
+
+[data-mood="night"] {
+  --seam: #0B0D11; --board: #1A1F27;
+  --ink: #05060A; --ink-2: #B9BCC4; --ink-3: #787C86;
+  --accent: #14E0F0;
+  --slot-line: rgba(233, 230, 221, .28); --slot-fill: rgba(233, 230, 221, .05);
+  --caption-bg: #E9E6DD; --caption-ink: #0B0D11;
+  --bubble-bg: #E9E6DD; --bubble-ink: #0B0D11;
+  --inner-bg: #000000; --inner-ink: #E9E6DD;
+  --tag-bg: #E9E6DD; --tag-ink: #0B0D11;
+  --sfx-line: #E9E6DD; --sfx-shadow: rgba(0, 0, 0, .85);
+}
+
+[data-mood="shock"] {
+  --seam: #000000; --board: #0A0A0A;
+  --ink: #000000; --ink-2: #D8D4CB; --ink-3: #7E7A72;
+  --accent: #FF2D6F;
+  --slot-line: rgba(255, 255, 255, .26); --slot-fill: rgba(255, 255, 255, .05);
+  --caption-bg: #FFFFFF; --caption-ink: #000000;
+  --bubble-bg: #FFFFFF; --bubble-ink: #000000;
+  --inner-bg: #FFFFFF; --inner-ink: #000000;
+  --tag-bg: #FFFFFF; --tag-ink: #000000;
+  --sfx-line: #FFFFFF; --sfx-shadow: rgba(0, 0, 0, .85);
+}
+
+/* ---------- 2. reset ---------- */
+*, *::before, *::after { box-sizing: border-box; }
+
+html, body {
+  margin: 0; height: 100%;
+  background: var(--theater);
+  color: var(--theater-ink);
+  font-family: var(--sans);
+  -webkit-font-smoothing: antialiased;
+  overscroll-behavior: none;
+}
+
+body { overflow: hidden; }
+button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+:focus-visible { outline: 2px solid #C8FF3D; outline-offset: 3px; }
+
+.sr-only {
+  position: absolute; width: 1px; height: 1px;
+  padding: 0; margin: -1px; overflow: hidden;
+  clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
+
+.grain {
+  position: fixed; inset: 0; z-index: 900;
+  pointer-events: none; opacity: .42; mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)' opacity='.4'/%3E%3C/svg%3E");
+}
+
+/* ---------- 3. 开场 ---------- */
+.boot {
+  position: fixed; inset: 0; z-index: 1000;
+  display: grid; place-items: center; padding: var(--s5);
+  background: #08080A;
+  background-image:
+    radial-gradient(circle at 50% 42%, rgba(200, 255, 61, .07), transparent 58%),
+    radial-gradient(circle at 50% 50%, rgba(255, 45, 111, .05), transparent 65%);
+  transition: opacity .5s var(--ease-out), visibility .5s;
+}
+
+.boot[hidden] { display: none; }
+.boot.is-out { opacity: 0; visibility: hidden; pointer-events: none; }
+.boot__card { max-width: 460px; text-align: center; animation: bootIn .7s var(--ease-out) both; }
+
+@keyframes bootIn { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+
+.boot__kicker { margin: 0 0 var(--s5); font-size: 11px; letter-spacing: .32em; color: var(--theater-dim); }
+
+.boot__title {
+  margin: 0; font-size: clamp(38px, 8vw, 62px); line-height: 1.04;
+  font-weight: 900; letter-spacing: -.03em;
+  -webkit-text-stroke: 1.5px currentColor; color: #fff;
+}
+
+.boot__title span { color: var(--accent); -webkit-text-stroke: 0; padding: 0 .06em; }
+.boot__meta { margin: var(--s4) 0 0; font-size: 13px; letter-spacing: .06em; color: var(--theater-dim); }
+.boot__actions { display: flex; gap: var(--s3); justify-content: center; margin: var(--s6) 0 0; }
+.boot__note { margin: var(--s6) 0 0; font-size: 11px; line-height: 1.7; color: var(--theater-dim); max-width: 32em; }
+
+.btn {
+  padding: var(--s3) var(--s5);
+  font-size: 14px; font-weight: 700; letter-spacing: .04em;
+  border: 2px solid currentColor;
+  transition: transform var(--t-fast) var(--ease-out), box-shadow var(--t-fast) linear;
+}
+
+.btn--primary { background: var(--accent); color: #0A0A0B; border-color: var(--accent); box-shadow: 4px 4px 0 #fff; }
+.btn:hover { transform: translate(-2px, -2px); box-shadow: 6px 6px 0 #fff; }
+.btn:active { transform: none; }
+
+/* ---------- 4. 舞台 ---------- */
+.stage {
+  height: 100dvh;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: var(--s2);
+  padding: var(--s3) clamp(var(--s3), 3vw, var(--s6));
+}
+
+.frame {
+  position: relative; grid-row: 2;
+  align-self: center; justify-self: center;
+  width: min(100%, calc((100dvh - 168px) * 1.6));
+  aspect-ratio: 16 / 10;
+  background: #12110F;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, .09), 0 34px 90px -34px rgba(0, 0, 0, .95);
+  outline: none; overflow: hidden;
+  transition: background-color .45s linear;
+}
+
+.frame__edge::before, .frame__edge::after {
+  content: ""; position: absolute; width: 14px; height: 14px;
+  border: 2px solid rgba(255, 255, 255, .2); pointer-events: none; z-index: 40;
+}
+
+.frame__edge::before { top: -1px; left: -1px; border-right: 0; border-bottom: 0; }
+.frame__edge::after { bottom: -1px; right: -1px; border-left: 0; border-top: 0; }
+
+.pages { position: absolute; inset: var(--page-pad, 6px); }
+.page { position: absolute; inset: 0; display: none; background: var(--seam); }
+.page.is-active { display: block; }
+
+/* ---------- 5. 分格 ---------- */
+.panel {
+  position: absolute;
+  left: calc(var(--x) * 1% + var(--g));
+  top: calc(var(--y) * 1% + var(--g));
+  width: calc(var(--w) * 1% - var(--g) * 2);
+  height: calc(var(--h) * 1% - var(--g) * 2);
+  z-index: var(--z, 1);
+  overflow: hidden;
+  background: var(--board);
+  opacity: 0;
+  transform: translate(var(--fx, 0), var(--fy, 12px)) scale(1.015);
+  transition: opacity var(--t-panel) var(--ease-out),
+              transform var(--t-panel) var(--ease-out),
+              filter .4s var(--ease-out);
+  --g: 4px;
+}
+
+.panel.is-in { opacity: 1; transform: none; }
+
+/* 非当前格压暗：镜头焦点跟着台词走 */
+.panel.is-in[data-focus="off"] { filter: brightness(.7) saturate(.85); }
+
+.panel[data-shape="slant"]   { clip-path: polygon(0 0, 100% 0, 100% 100%, 4% 100%); }
+.panel[data-shape="slant-r"] { clip-path: polygon(0 0, 100% 0, 96% 100%, 0 100%); }
+.panel[data-shape="cut"]     { clip-path: polygon(6% 0, 100% 0, 100% 100%, 0 100%); }
+.panel[data-shape="cut-r"]   { clip-path: polygon(0 0, 94% 0, 100% 100%, 0 100%); }
+.panel[data-shape="notch"]   { clip-path: polygon(0 0, 100% 0, 100% calc(100% - 8%), 0 100%); }
+.panel[data-shape="tilt"]    { clip-path: polygon(0 3%, 100% 0, 100% 97%, 0 100%); }
+
+.panel__art { position: absolute; inset: 0; z-index: 1; display: grid; place-items: center; background: var(--board); }
+
+.panel__art img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.panel[data-fit="cover"] .panel__art img { object-fit: cover; }
+
+.panel__slot {
+  display: flex; flex-direction: column; align-items: flex-end; justify-content: flex-start;
+  gap: 2px; padding: 10px; text-align: right;
+  border: 1.5px dashed var(--slot-line); background: var(--slot-fill);
+  color: var(--ink-3); font-size: 9.5px; line-height: 1.5; letter-spacing: .03em;
+  width: calc(100% - 12px); height: calc(100% - 12px); overflow: hidden;
+}
+
+.panel__slot b {
+  font-size: 10px; letter-spacing: .1em; color: var(--ink-2); font-weight: 700;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%;
+}
+
+/* 四连小格：一个分格切成若干竖条，用来做蒙太奇 */
+.panel__cells { position: absolute; inset: 0; z-index: 1; display: flex; gap: 2px; }
+
+.panel__cell {
+  flex: 1; min-width: 0; display: grid; place-items: center;
+  background: var(--board); border: 1px dashed var(--slot-line);
+  color: var(--ink-3); font-size: 9px; letter-spacing: .06em; text-align: center;
+  padding: 6px; line-height: 1.5; overflow: hidden;
+}
+
+.panel__cell img { width: 100%; height: 100%; object-fit: cover; }
+
+.panel__scrim {
+  position: absolute; inset: 0; z-index: 2; pointer-events: none; opacity: 0;
+  background: linear-gradient(180deg, rgba(0,0,0,.34), transparent 30%, transparent 64%, rgba(0,0,0,.44));
+  transition: opacity var(--t-panel) linear;
+}
+
+.panel[data-scrim="on"] .panel__scrim { opacity: 1; }
+
+.panel__tex {
+  position: absolute; inset: 0; z-index: 3; pointer-events: none;
+  opacity: .15; mix-blend-mode: multiply; color: rgba(18, 17, 15, .5);
+  background-image: radial-gradient(circle, currentColor 1px, transparent 1.5px);
+  background-size: 6px 6px;
+}
+
+.panel[data-mood="night"] .panel__tex,
+.panel[data-mood="shock"] .panel__tex {
+  mix-blend-mode: screen; color: rgba(255, 255, 255, .6); opacity: .12;
+}
+
+/* 空画面不叠网点，否则底板看起来像纱窗 */
+.panel[data-empty="on"] .panel__tex { display: none; }
+
+/* ---------- 6. 台词 ---------- */
+.panel__lines { position: absolute; inset: 0; z-index: 20; }
+
+.line {
+  position: absolute;
+  max-width: 72%;
+  opacity: 0;
+  transform: translateY(8px);
+  transition: opacity var(--t-line) linear, transform var(--t-line) var(--ease-out);
+  will-change: opacity, transform;
+}
+
+.line.is-in { opacity: 1; transform: none; }
+
+.line[data-at="tl"] { top: 5%; left: 5%; }
+.line[data-at="tr"] { top: 5%; right: 5%; }
+.line[data-at="bl"] { bottom: 6%; left: 5%; }
+.line[data-at="br"] { bottom: 6%; right: 5%; }
+.line[data-at="bc"] { left: 0; right: 0; bottom: 6%; width: fit-content; margin-inline: auto; }
+.line[data-at="mc"] { left: 0; right: 0; top: 50%; width: fit-content; margin-inline: auto; }
+
+.line--caption {
+  padding: .6em .8em;
+  background: var(--caption-bg); color: var(--caption-ink);
+  border: 2px solid var(--caption-ink); border-left-width: 5px;
+  box-shadow: 3px 3px 0 var(--caption-ink);
+  font-family: var(--serif);
+  font-size: calc(clamp(10px, 1.06vw, 15px) * var(--ts, 1));
+  line-height: 1.7; letter-spacing: .02em;
+}
+
+.line--bubble {
+  padding: .62em .85em;
+  background: var(--bubble-bg); color: var(--bubble-ink);
+  border: 2.5px solid var(--bubble-ink); border-radius: 14px;
+  box-shadow: 3px 3px 0 rgba(0, 0, 0, .26);
+  font-size: calc(clamp(11px, 1.1vw, 16px) * var(--ts, 1));
+  font-weight: 700; line-height: 1.52;
+}
+
+.line--bubble .who {
+  display: block; margin-bottom: .24em;
+  font-size: .64em; font-weight: 700; letter-spacing: .15em; opacity: .5;
+}
+
+.line--inner {
+  padding: .62em .82em;
+  background: var(--inner-bg); color: var(--inner-ink);
+  font-family: var(--serif);
+  font-size: calc(clamp(10px, 1.08vw, 15px) * var(--ts, 1));
+  line-height: 1.75; letter-spacing: .03em;
+  box-shadow: 3px 3px 0 rgba(0, 0, 0, .22);
+}
+
+.line--tag {
+  padding: .32em .58em;
+  background: var(--tag-bg); color: var(--tag-ink);
+  font-size: calc(clamp(9px, .76vw, 11px) * var(--ts, 1));
+  font-weight: 700; letter-spacing: .16em; white-space: nowrap;
+}
+
+.line--sfx {
+  max-width: none;
+  font-size: calc(clamp(24px, 3.9vw, 62px) * var(--ts, 1));
+  font-weight: 900; line-height: .92; letter-spacing: -.04em;
+  color: var(--accent);
+  -webkit-text-stroke: 2px var(--sfx-line);
+  paint-order: stroke fill;
+  text-shadow: 4px 4px 0 var(--sfx-shadow);
+  transform: rotate(var(--rot, 0deg)) translateY(8px);
+  white-space: nowrap;
+}
+
+.line--sfx.is-in { transform: rotate(var(--rot, 0deg)); animation: sfxIn .3s var(--ease-pop); }
+
+@keyframes sfxIn {
+  from { opacity: 0; transform: rotate(var(--rot, 0deg)) scale(1.45); }
+  to { opacity: 1; transform: rotate(var(--rot, 0deg)) scale(1); }
+}
+
+.line p { margin: 0; white-space: pre-line; }
+
+/* ---------- 7. HUD ---------- */
+.hud {
+  position: relative; z-index: 50;
+  display: flex; align-items: center; justify-content: space-between;
+  gap: var(--s4);
+}
+
+.hud--top { grid-row: 1; }
+.hud--bottom { grid-row: 3; flex-direction: column; align-items: stretch; gap: var(--s2); }
+
+.hud__id { display: flex; align-items: baseline; gap: var(--s3); min-width: 0; }
+
+.hud__chapter {
+  font-size: 11px; letter-spacing: .16em; font-weight: 700;
+  color: var(--accent); white-space: nowrap;
+}
+
+.hud__title {
+  font-size: 12px; letter-spacing: .04em; color: var(--theater-dim);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+
+.hud__tools { display: flex; gap: var(--s2); flex: none; }
+
+.chip {
+  padding: 7px 13px; font-size: 12px; font-weight: 700; letter-spacing: .06em;
+  color: var(--theater-dim); border: 1px solid #2C2A26;
+  background: rgba(255, 255, 255, .02);
+  transition: color var(--t-fast) linear, border-color var(--t-fast) linear,
+              background-color var(--t-fast) linear, transform var(--t-fast) var(--ease-out);
+  white-space: nowrap;
+}
+
+.chip:hover { color: var(--theater-ink); border-color: #4A4740; }
+.chip:active { transform: scale(.96); }
+.chip[aria-pressed="true"] { color: #0A0A0B; background: var(--accent); border-color: var(--accent); }
+
+.chip--next {
+  display: flex; align-items: center; gap: var(--s2);
+  color: #0A0A0B; background: var(--theater-ink); border-color: var(--theater-ink);
+  padding: 9px 16px;
+}
+
+.chip--next:hover { background: var(--accent); border-color: var(--accent); color: #0A0A0B; }
+.chip__hint { font-size: 10px; font-weight: 400; letter-spacing: .04em; opacity: .5; }
+.chip--nav { padding: 9px 14px; }
+
+.hud__nav { display: flex; gap: var(--s2); align-items: center; justify-content: flex-end; }
+
+.count {
+  margin-right: auto; font-size: 11px; letter-spacing: .12em;
+  color: var(--theater-dim); font-variant-numeric: tabular-nums;
+}
+
+.bar { height: 3px; background: #232220; overflow: hidden; }
+.bar i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .3s var(--ease-out); }
+
+/* ---------- 8. 动效开关 ---------- */
+[data-motion="off"] .line,
+[data-motion="off"] .panel,
+[data-motion="off"] .panel__art img {
+  animation: none !important;
+  transition: none !important;
+}
+
+[data-motion="off"] .panel { transform: none; opacity: 0; }
+[data-motion="off"] .panel.is-in { opacity: 1; }
+[data-motion="off"] .line { transform: none; }
+[data-motion="off"] .line--sfx { transform: rotate(var(--rot, 0deg)); }
+[data-motion="off"] .panel.is-in[data-focus="off"] { filter: brightness(.7) saturate(.85); }
+
+@media (prefers-reduced-motion: reduce) {
+  .line, .panel, .boot, .bar i { animation: none !important; transition: none !important; }
+  .panel { transform: none; opacity: 0; }
+  .panel.is-in { opacity: 1; }
+  .line { transform: none; }
+}
+
+/* ---------- 9. 窄屏 ---------- */
+@media (max-width: 900px) {
+  .line--caption, .line--inner { font-size: 11px; }
+  .line--bubble { font-size: 11.5px; }
+  .panel__slot { font-size: 8.5px; padding: 7px; }
+  .panel__slot b { font-size: 9px; }
+  .hud__title { display: none; }
+}
+
+@media (max-width: 720px) {
+  .stage { padding: var(--s2) var(--s3); }
+  .frame { width: 100%; aspect-ratio: 3 / 4; }
+  .pages { inset: 4px; }
+  .panel { --g: 3px; }
+
+  .line--caption, .line--inner { font-size: 10px; line-height: 1.6; padding: .52em .64em; }
+  .line--bubble { font-size: 10.5px; padding: .52em .68em; border-width: 2px; }
+  .line--tag { font-size: 8px; letter-spacing: .1em; }
+  .line--sfx { -webkit-text-stroke-width: 1.5px; }
+  .panel__slot { font-size: 7.5px; padding: 5px; }
+  .panel__slot b { font-size: 8px; }
+
+  .chip__hint { display: none; }
+  .hud__tools .chip { padding: 6px 10px; font-size: 11px; }
+  .boot__title { font-size: clamp(34px, 11vw, 52px); }
+}
+
+@media (max-height: 520px) {
+  .frame { width: min(100%, calc((100dvh - 128px) * 1.6)); }
+}
+
+</style>
+</head>
+<body>
+
+<div class="grain" aria-hidden="true"></div>
+
+<div class="boot" id="boot">
+  <div class="boot__card">
+    <p class="boot__kicker">DYNAMIC COMIC</p>
+    <h1 class="boot__title">大学生活<br><span>正式开始</span></h1>
+    <p class="boot__meta" id="bootMeta">—</p>
+    <div class="boot__actions">
+      <button class="btn btn--primary" id="btnStart" type="button">开始</button>
+    </div>
+    <p class="boot__note">点击画面或按空格推进台词。含闪动画面，可在右上角关闭动效。</p>
+  </div>
+</div>
+
+<main class="stage" id="stage">
+  <p class="sr-only" id="liveStatus" role="status" aria-live="polite"></p>
+
+  <div class="frame" id="frame" tabindex="-1">
+    <div class="pages" id="pages"></div>
+    <div class="frame__edge" aria-hidden="true"></div>
+  </div>
+
+  <header class="hud hud--top">
+    <div class="hud__id">
+      <span class="hud__chapter" id="chapter">第 1 页</span>
+      <span class="hud__title" id="shotTitle"></span>
+    </div>
+    <div class="hud__tools">
+      <button class="chip" id="btnMood" type="button" aria-pressed="false">弱动效</button>
+      <button class="chip" id="btnAuto" type="button" aria-pressed="false">自动</button>
+    </div>
+  </header>
+
+  <footer class="hud hud--bottom">
+    <div class="bar" aria-hidden="true"><i id="progress"></i></div>
+    <div class="hud__nav">
+      <span class="count" id="count">01 / 01</span>
+      <button class="chip chip--nav" id="btnPrev" type="button" aria-label="上一句">上一句</button>
+      <button class="chip chip--next" id="btnNext" type="button">继续<span class="chip__hint">空格 / 点击</span></button>
+    </div>
+  </footer>
+</main>
+
+<script>
+/* ============================================================
+   data.js —— 页 / 分格 / 台词
+   ------------------------------------------------------------
+   一页 2–5 个画面，坐标用百分比（左上角原点，0–100）。
+   每个分格里的 lines 按顺序逐句出现：点一下换一句，
+   本格说完再进下一格，本页说完再翻页。
+
+   page
+     id / title / mood
+     panels[]
+
+   panel
+     x y w h   百分比坐标，允许越界做破格
+     shape     slant slant-r cut cut-r notch tilt
+     mood      覆盖本页基调
+     z         层级，插格压在别的格上用 8
+     art       图片路径；null 显示占位框
+     slot      占位说明：画什么 ／ 字往哪让
+     ts        字号倍率，小格里调小（如 0.85）
+     cells     把一格切成竖条做蒙太奇，值为每条的说明文字
+     scrim     true 时给画面加暗角托底
+     fit       "cover" 时裁切填满，默认 contain 保构图
+     lines[]
+
+   line
+     t    caption 旁白 | bubble 对白 | inner 独白 | tag 标注 | sfx 大字
+     text 文字
+     at   tl tr bl br bc mc
+     who  说话人
+     hold true = 下一句出现时本句保留
+   ============================================================ */
+
+(function () {
+  "use strict";
+
+  const COMIC = {
+    meta: { title: "大学生的正确打开方式", subtitle: "动态漫画 · 试作 8 页" },
+
+    pages: [
+
+      /* ===================== 第 1 页 ===================== */
+      {
+        id: "p1", title: "人生最重要的事情", mood: "paper",
+        panels: [
+          {
+            x: 0, y: 0, w: 100, h: 34, shape: "notch",
+            art: null,
+            slot: "校园全景：春日午后，学生穿过林荫道\n天空留白，旁白压左下",
+            lines: [
+              { t: "caption", text: "人生最重要的事情，莫过于在正确的时间做正确的事情。", at: "bl" },
+            ],
+          },
+          {
+            x: 0, y: 34, w: 100, h: 22,
+            cells: ["图书馆\n认真读书的学生", "操场\n并肩散步的男女", "社团活动\n热闹的人群", "深夜宿舍\n讨论理想的年轻人"],
+            art: null,
+            slot: "四连小格：春 / 夏 / 秋 / 冬",
+            ts: 0.94,
+            lines: [
+              { t: "caption", text: "譬如，在春天恋爱，在夏天分别，在秋天怀念，在冬天痛定思痛。", at: "bc" },
+            ],
+          },
+          {
+            x: 0, y: 56, w: 42, h: 44,
+            art: null,
+            slot: "主角站在校门口，背着行李，眼神坚定\n人物居中偏右，左下给旁白",
+            lines: [
+              { t: "tag", text: "主角", at: "tl" },
+              { t: "caption", text: "我没有要求自己成为伟大的人物。\n我只是想过一种正常的大学生活。", at: "bl" },
+            ],
+          },
+          {
+            x: 42, y: 56, w: 58, h: 44, shape: "slant", mood: "dusk",
+            art: null,
+            slot: "幻想：夕阳下与黑发少女并坐交谈\n两侧留白给两句对白",
+            lines: [
+              { t: "tag", text: "设想", at: "tl" },
+              { t: "bubble", who: "少女", text: "你以后想成为一个什么样的人？", at: "br" },
+              { t: "bubble", who: "主角", text: "一个不后悔的人。", at: "bl" },
+            ],
+          },
+          {
+            x: 64, y: 74, w: 36, h: 26, z: 8, mood: "shock", scrim: true,
+            art: null,
+            slot: "现实：鞋带散了，手里提着薯片\n特写，下方留白",
+            ts: 0.9,
+            lines: [
+              { t: "tag", text: "现实", at: "tl" },
+              { t: "caption", text: "当然，这一切只是我的设想。", at: "bc" },
+            ],
+          },
+        ],
+      },
+
+      /* ===================== 第 2 页 ===================== */
+      {
+        id: "p2", title: "全新的开始", mood: "paper",
+        panels: [
+          {
+            x: 0, y: 0, w: 56, h: 44,
+            art: null,
+            slot: "主角拖着行李箱走进校园，背影\n上方天空留白",
+            lines: [
+              { t: "caption", text: "过去的失败并不能证明未来也会失败。", at: "bl" },
+            ],
+          },
+          {
+            x: 56, y: 0, w: 44, h: 44, shape: "slant-r",
+            art: null,
+            slot: "仰拍校门，主角抬头，逆光\n下方地面留白",
+            lines: [
+              { t: "caption", text: "从今天开始，我要做一个全新的人。", at: "bl" },
+            ],
+          },
+          {
+            x: 0, y: 44, w: 32, h: 56, ts: 0.92,
+            art: null,
+            slot: "脑内幻想：贴满整格的连环小画\n文字压在格中",
+            lines: [
+              { t: "inner", text: "早起。", at: "mc" },
+              { t: "inner", text: "学习。", at: "mc" },
+              { t: "inner", text: "参加社团。", at: "mc" },
+              { t: "inner", text: "结交朋友。", at: "mc" },
+              { t: "inner", text: "恋爱。", at: "mc" },
+            ],
+          },
+          {
+            x: 32, y: 44, w: 34, h: 56, mood: "shock", scrim: true, ts: 0.94,
+            art: null,
+            slot: "一只手拍上肩膀，画面边缘探出半张惨白的脸\n中央留空",
+            lines: [
+              { t: "sfx", text: "啪", at: "tl", rot: -8 },
+              { t: "bubble", who: "恶友", text: "喂。", at: "br" },
+              { t: "bubble", who: "主角", text: "……？", at: "bl" },
+            ],
+          },
+          {
+            x: 66, y: 44, w: 34, h: 56, ts: 0.94,
+            art: null,
+            slot: "恶友近距离观察主角，脸占半格\n另一侧留白",
+            lines: [
+              { t: "bubble", who: "恶友", text: "你在想，自己终于要开始一段崭新的人生了，对吧？", at: "tl" },
+              { t: "bubble", who: "主角", text: "你怎么知道？", at: "br" },
+              { t: "bubble", who: "恶友", text: "你脸上就露出了那种表情。", at: "bl" },
+            ],
+          },
+        ],
+      },
+
+      /* ===================== 第 3 页 ===================== */
+      {
+        id: "p3", title: "妖怪", mood: "night",
+        panels: [
+          {
+            x: 0, y: 0, w: 60, h: 56, shape: "cut-r", scrim: true,
+            art: null,
+            slot: "恶友脸部特写：黑眼圈、诡异笑容、高反差\n四句对白在这张脸上来回",
+            lines: [
+              { t: "tag", text: "恶友", at: "tl" },
+              { t: "bubble", who: "恶友", text: "刚从高中毕业，以为大学能够拯救自己一生的表情。", at: "bl" },
+              { t: "bubble", who: "主角", text: "你这家伙……", at: "br" },
+              { t: "bubble", who: "恶友", text: "我说错了吗？", at: "bl" },
+              { t: "bubble", who: "主角", text: "当然错了。", at: "br" },
+            ],
+          },
+          {
+            x: 60, y: 0, w: 40, h: 56, shape: "tilt", ts: 0.92,
+            art: null,
+            slot: "主角转身离开，恶友跟在后面\n往左跟左，往右跟右，可用运动残影",
+            lines: [{ t: "tag", text: "……", at: "bc" }],
+          },
+          {
+            x: 0, y: 56, w: 56, h: 44, scrim: true,
+            art: null,
+            slot: "主角突然回头，恶友一脸无辜\n两人面对面，左右各留一块",
+            lines: [
+              { t: "bubble", who: "主角", text: "你干什么？", at: "br" },
+              { t: "bubble", who: "恶友", text: "散步。", at: "bl" },
+              { t: "bubble", who: "主角", text: "你不是来报到的吗？", at: "br" },
+              { t: "bubble", who: "恶友", text: "我已经报到了。", at: "bl" },
+              { t: "bubble", who: "主角", text: "什么时候？", at: "br" },
+              { t: "bubble", who: "恶友", text: "刚才。", at: "bl" },
+              { t: "bubble", who: "主角", text: "你刚才不是一直站在这里吗？", at: "br" },
+              { t: "bubble", who: "恶友", text: "所以我报到了啊。", at: "bl" },
+            ],
+          },
+          {
+            x: 56, y: 56, w: 44, h: 44, mood: "shock", scrim: true,
+            art: null,
+            slot: "主角沉默地看着恶友，两人静止\n大面积留白",
+            lines: [
+              { t: "inner", text: "我看着他，得出了一个结论。", at: "bc" },
+              { t: "inner", text: "这个人脑子有问题。", at: "bc" },
+            ],
+          },
+        ],
+      },
+
+      /* ===================== 第 4 页 ===================== */
+      {
+        id: "p4", title: "宿舍", mood: "paper",
+        panels: [
+          {
+            x: 0, y: 0, w: 100, h: 32,
+            art: null,
+            slot: "宿舍全景：行李箱、书桌、床铺\n主角在整理，下方留白",
+            lines: [
+              { t: "caption", text: "宿舍是大学生活中最重要的场所之一。只要从一开始建立正确的秩序，之后的生活自然也会井然有条。", at: "bl" },
+            ],
+          },
+          {
+            x: 0, y: 32, w: 28, h: 28, shape: "slant", ts: 0.94,
+            art: null,
+            slot: "笔记本特写，摊开的那一页\n标题可直接画在纸上",
+            lines: [{ t: "tag", text: "大学四年规划", at: "tl" }],
+          },
+          {
+            x: 28, y: 32, w: 72, h: 28, ts: 0.95,
+            art: null,
+            slot: "恶友从旁边凑过来，半个脑袋进画\n主角在左，恶友在右",
+            lines: [
+              { t: "bubble", who: "恶友", text: "你在写遗书吗？", at: "br" },
+              { t: "bubble", who: "主角", text: "这是我的大学规划。", at: "bl" },
+              { t: "bubble", who: "恶友", text: "写得真好。尤其是第四学年，已经考虑到自己怎么死了。", at: "br" },
+              { t: "bubble", who: "主角", text: "你能不能不要随便评价别人的东西？", at: "bl" },
+            ],
+          },
+          {
+            x: 0, y: 60, w: 54, h: 40, scrim: true,
+            art: null,
+            slot: "恶友手指点在规划表上，俯身\n表格占下半格",
+            lines: [
+              { t: "bubble", who: "恶友", text: "你想要什么？", at: "bl" },
+              { t: "bubble", who: "主角", text: "充实的大学生活。", at: "br" },
+              { t: "bubble", who: "恶友", text: "那你现在有了吗？", at: "bl" },
+              { t: "bubble", who: "主角", text: "什么？", at: "br" },
+              { t: "bubble", who: "恶友", text: "朋友。", at: "bl" },
+            ],
+          },
+          {
+            x: 54, y: 60, w: 46, h: 40, ts: 0.95,
+            art: null,
+            slot: "两人对视，恶友露出得意的笑容\n眼神在格中，两侧给对白",
+            lines: [
+              { t: "bubble", who: "主角", text: "你觉得呢？", at: "br" },
+              { t: "bubble", who: "恶友", text: "我觉得我们已经很熟了。", at: "bl" },
+              { t: "bubble", who: "主角", text: "谁跟你熟啊！", at: "br" },
+            ],
+          },
+        ],
+      },
+
+      /* ===================== 第 5 页 ===================== */
+      {
+        id: "p5", title: "不得了的事情", mood: "night",
+        panels: [
+          {
+            x: 0, y: 0, w: 52, h: 48,
+            art: null,
+            slot: "夜晚宿舍：主角在书桌前制定学习计划\n台灯一盏，右下发暗",
+            lines: [
+              { t: "caption", text: "大学生活的第一天，应该从制定合理的计划开始。", at: "bl" },
+            ],
+          },
+          {
+            x: 52, y: 0, w: 48, h: 48, shape: "notch", scrim: true, ts: 0.95,
+            art: null,
+            slot: "恶友从上铺倒着探出脑袋\n上铺在上，下方给对白",
+            lines: [
+              { t: "bubble", who: "恶友", text: "喂。", at: "bl" },
+              { t: "bubble", who: "主角", text: "干什么？", at: "br" },
+              { t: "bubble", who: "恶友", text: "我发现了一件不得了的事情。", at: "bl" },
+              { t: "bubble", who: "主角", text: "什么？", at: "br" },
+              { t: "bubble", who: "恶友", text: "学校里有个社团。", at: "bl" },
+              { t: "bubble", who: "主角", text: "这有什么不得了的？", at: "br" },
+              { t: "bubble", who: "恶友", text: "他们社长是个骗子。", at: "bl" },
+            ],
+          },
+          {
+            x: 0, y: 48, w: 52, h: 52, scrim: true,
+            art: null,
+            slot: "主角皱眉，转过半个身子\n面部在左，右侧留白",
+            lines: [
+              { t: "bubble", who: "主角", text: "你怎么知道？", at: "br" },
+              { t: "bubble", who: "恶友", text: "我不知道。", at: "bl" },
+              { t: "bubble", who: "主角", text: "那你说什么？", at: "br" },
+              { t: "bubble", who: "恶友", text: "所以才不得了啊。", at: "bl" },
+            ],
+          },
+          {
+            x: 52, y: 48, w: 48, h: 52, mood: "shock", scrim: true, ts: 0.95,
+            art: null,
+            slot: "恶友笑容扩大，背景整个变黑\n只剩一张脸，四角留黑",
+            lines: [
+              { t: "sfx", text: "唰", at: "tl", rot: -10 },
+              { t: "bubble", who: "恶友", text: "走吧。", at: "br" },
+              { t: "bubble", who: "主角", text: "不去。", at: "bl" },
+              { t: "bubble", who: "恶友", text: "你真的不想知道？", at: "br" },
+              { t: "bubble", who: "主角", text: "不想。", at: "bl" },
+              { t: "bubble", who: "恶友", text: "那好吧。", at: "br" },
+            ],
+          },
+        ],
+      },
+
+      /* ===================== 第 6 页 ===================== */
+      {
+        id: "p6", title: "不合时宜的好奇心", mood: "night",
+        panels: [
+          {
+            x: 0, y: 0, w: 100, h: 30, scrim: true,
+            art: null,
+            slot: "宿舍恢复安静，主角背影对着屏幕\n画面偏空，旁白压左下",
+            lines: [
+              { t: "caption", text: "当然，我不是对这种无聊的传闻感兴趣。", at: "bl" },
+            ],
+          },
+          {
+            x: 0, y: 30, w: 44, h: 32, ts: 0.95,
+            art: null,
+            slot: "主角的手停在键盘上，停顿\n手部特写，上方留白",
+            lines: [
+              { t: "caption", text: "我只是认为，作为一名即将开始大学生活的新生，有必要对学校的各个社团进行一定程度的了解。", at: "tl" },
+            ],
+          },
+          {
+            x: 44, y: 30, w: 56, h: 32, mood: "dusk", scrim: true,
+            art: null,
+            slot: "脑内出现一本厚档案，封面写着标题\n档案居中",
+            lines: [
+              { t: "tag", text: "校园社团调查报告", at: "tl" },
+              { t: "inner", text: "这属于信息收集。", at: "bc" },
+            ],
+          },
+          {
+            x: 0, y: 62, w: 62, h: 38, scrim: true,
+            art: null,
+            slot: "主角站起来抓外套，恶友从上铺探头\n一上一下，对角构图",
+            lines: [
+              { t: "bubble", who: "主角", text: "走吧。", at: "br" },
+              { t: "bubble", who: "恶友", text: "去哪？", at: "bl" },
+              { t: "bubble", who: "主角", text: "你不是说有事吗？", at: "br" },
+              { t: "bubble", who: "恶友", text: "哦。", at: "bl" },
+            ],
+          },
+          {
+            x: 62, y: 62, w: 38, h: 38, ts: 0.94,
+            art: null,
+            slot: "恶友穿上外套，露出极其愉快的笑容\n笑容是重心，文字放远",
+            lines: [
+              { t: "bubble", who: "恶友", text: "我还以为你睡着了。", at: "bl" },
+            ],
+          },
+        ],
+      },
+
+      /* ===================== 第 7 页 ===================== */
+      {
+        id: "p7", title: "命运的恶作剧", mood: "night",
+        panels: [
+          {
+            x: 0, y: 0, w: 100, h: 36, scrim: true,
+            art: null,
+            slot: "夜晚校园道路，路灯把两人影子拉长\n并排走在中景，上下留白",
+            lines: [
+              { t: "bubble", who: "主角", text: "你最好别骗我。", at: "br" },
+              { t: "bubble", who: "恶友", text: "我什么时候骗过你？", at: "bl" },
+              { t: "bubble", who: "主角", text: "你刚才就骗了。", at: "br" },
+              { t: "bubble", who: "恶友", text: "那是因为你太容易相信别人了。", at: "bl" },
+              { t: "bubble", who: "主角", text: "……", at: "br" },
+            ],
+          },
+          {
+            x: 0, y: 36, w: 46, h: 36, shape: "cut", scrim: true, ts: 0.94,
+            art: null,
+            slot: "主角突然想起什么，侧脸特写\n恶友在前景虚化",
+            lines: [
+              { t: "bubble", who: "主角", text: "对了，你为什么要找我？", at: "br" },
+              { t: "bubble", who: "恶友", text: "因为你看起来很闲。", at: "bl" },
+              { t: "bubble", who: "主角", text: "我明明有很多事情要做！", at: "br" },
+              { t: "bubble", who: "恶友", text: "比如？", at: "bl" },
+              { t: "bubble", who: "主角", text: "学习、社交、参加社团……", at: "br" },
+              { t: "bubble", who: "恶友", text: "你现在在做什么？", at: "bl" },
+              { t: "bubble", who: "主角", text: "调查社团。", at: "br" },
+              { t: "bubble", who: "恶友", text: "哦，那不就是在跟我玩吗？", at: "bl" },
+            ],
+          },
+          {
+            x: 46, y: 36, w: 54, h: 36, mood: "shock", scrim: true,
+            art: null,
+            slot: "主角愤怒表情，夸张变形，集中线\n脸占满格",
+            lines: [
+              { t: "sfx", text: "谁跟你玩了！", at: "mc", rot: -4 },
+            ],
+          },
+          {
+            x: 0, y: 72, w: 100, h: 28, scrim: true,
+            art: null,
+            slot: "恶友大笑着向前跑，运动模糊；主角在后面追\n纵深构图",
+            lines: [
+              { t: "bubble", who: "恶友", text: "快点！再晚就赶不上了！", at: "bl" },
+              { t: "bubble", who: "主角", text: "你到底要带我去哪里啊！", at: "br" },
+            ],
+          },
+        ],
+      },
+
+      /* ===================== 第 8 页 ===================== */
+      {
+        id: "p8", title: "第一天", mood: "night",
+        panels: [
+          {
+            x: 0, y: 0, w: 100, h: 26,
+            art: null,
+            slot: "教学楼楼道，墙上贴满社团招新海报\n纵深透视，下方留白",
+            lines: [{ t: "bubble", who: "恶友", text: "就是这里。", at: "bl" }],
+          },
+          {
+            x: 0, y: 26, w: 24, h: 30, shape: "cut", ts: 0.9,
+            art: null,
+            slot: "海报特写：社长照片笑容灿烂\n海报占满格",
+            lines: [],
+          },
+          {
+            x: 0, y: 56, w: 24, h: 44, ts: 0.88,
+            art: null,
+            slot: "主角盯着海报的侧脸\n留白在下方",
+            lines: [
+              { t: "caption", text: "我并不知道，这张海报将会成为我大学生活中第一个重大事件的开端。", at: "bl" },
+            ],
+          },
+          {
+            x: 24, y: 26, w: 76, h: 34, scrim: true,
+            art: null,
+            slot: "恶友从旁边探出头，指着海报\n两人在画面两侧",
+            lines: [
+              { t: "bubble", who: "恶友", text: "怎么样？看起来是个很有意思的人吧？", at: "bl" },
+              { t: "bubble", who: "主角", text: "我还没见过他。", at: "br" },
+              { t: "bubble", who: "恶友", text: "那就去见见嘛。", at: "bl" },
+            ],
+          },
+          {
+            x: 24, y: 60, w: 76, h: 40, mood: "dusk", scrim: true,
+            art: null,
+            slot: "推开活动室的门，社长与学生交谈，气氛热闹\n暖光，人物在中景",
+            lines: [
+              { t: "bubble", who: "社长", text: "新同学？欢迎欢迎！", at: "br" },
+              { t: "inner", text: "那时的我还不知道，自己即将遇到一个怎样的人。", at: "bl" },
+              { t: "bubble", who: "恶友", text: "哎呀，看来今天不会无聊了。", at: "br" },
+            ],
+          },
+        ],
+      },
+
+      /* ===================== 尾声 ===================== */
+      {
+        id: "end", title: "大学生活，正式开始。", mood: "shock",
+        panels: [
+          {
+            x: 0, y: 0, w: 100, h: 100, bare: true,
+            slot: "黑场 · 收尾",
+            lines: [
+              { t: "sfx", text: "大学生活", at: "mc", size: "clamp(32px, 6.4vw, 92px)", rot: -2 },
+              { t: "sfx", text: "正式开始。", at: "mc", size: "clamp(32px, 6.4vw, 92px)", rot: -2 },
+            ],
+          },
+        ],
+      },
+
+    ],
+  };
+
+  window.COMIC = COMIC;
+})();
+
+</script>
+<script>
+/* ============================================================
+   engine.js —— 页 / 分格 / 台词 三级推进
+   点一下：本格下一句 → 本页下一格 → 下一页
+   ============================================================ */
+
+(function () {
+  "use strict";
+
+  const DATA = window.COMIC;
+  const PAGES = DATA.pages || [];
+
+  const $ = (sel, root) => (root || document).querySelector(sel);
+
+  const frame = $("#frame");
+  const pagesEl = $("#pages");
+  const bootEl = $("#boot");
+
+  const pageEls = [];
+  const state = { page: 0, panel: 0, line: 0 };
+  let autoTimer = null;
+  let started = false;
+
+  const motionOff = () =>
+    document.documentElement.dataset.motion === "off" ||
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  const curPage = () => PAGES[state.page];
+  const curPanels = () => (curPage() && curPage().panels) || [];
+  const linesOf = (pi) => (curPanels()[pi] && curPanels()[pi].lines) || [];
+
+  /* ---------------- 渲染 ---------------- */
+
+  function makeLine(def) {
+    const el = document.createElement("div");
+    el.className = "line line--" + (def.t || "caption");
+
+    const at = def.at || (def.t === "sfx" ? "mc" : "bl");
+    el.dataset.at = at;
+
+    if (def.w != null) el.style.maxWidth = def.w + "%";
+    if (def.rot != null) el.style.setProperty("--rot", def.rot + "deg");
+    if (def.size) el.style.fontSize = def.size;
+
+    if (def.t === "sfx" || def.t === "tag") {
+      el.textContent = def.text;
+    } else {
+      if (def.who) {
+        const who = document.createElement("span");
+        who.className = "who";
+        who.textContent = def.who;
+        el.appendChild(who);
+      }
+      const p = document.createElement("p");
+      p.textContent = def.text;
+      el.appendChild(p);
+    }
+    return el;
+  }
+
+  function makePanel(def, index) {
+    const el = document.createElement("section");
+    el.className = "panel";
+    el.dataset.mood = def.mood || curPage().mood || "paper";
+    el.dataset.shape = def.shape || "rect";
+    if (def.scrim) el.dataset.scrim = "on";
+    if (!def.art && !def.cells && !def.bare) el.dataset.empty = "on";
+    if (def.fit) el.dataset.fit = def.fit;
+
+    el.style.setProperty("--x", def.x || 0);
+    el.style.setProperty("--y", def.y || 0);
+    el.style.setProperty("--w", def.w || 100);
+    el.style.setProperty("--h", def.h || 100);
+    el.style.setProperty("--z", def.z || 1);
+    if (def.ts) el.style.setProperty("--ts", def.ts);
+
+    const dirs = [[0, 14], [0, -12], [16, 0], [-16, 0]];
+    const d = dirs[(index + state.page) % dirs.length];
+    el.style.setProperty("--fx", d[0] + "px");
+    el.style.setProperty("--fy", d[1] + "px");
+
+    /* 画面层 */
+    if (!def.bare) {
+      const art = document.createElement("div");
+      art.className = "panel__art";
+
+      if (def.cells && def.cells.length) {
+        const cells = document.createElement("div");
+        cells.className = "panel__cells";
+        def.cells.forEach((c) => {
+          const cell = document.createElement("div");
+          cell.className = "panel__cell";
+          const text = typeof c === "string" ? c : (c.slot || "");
+          cell.textContent = text.split("\n")[0];
+          cells.appendChild(cell);
+        });
+        art.appendChild(cells);
+      } else if (def.art) {
+        const img = document.createElement("img");
+        img.src = def.art;
+        img.alt = (def.slot || "").split("\n")[0];
+        img.loading = "lazy";
+        art.appendChild(img);
+      } else {
+        const slot = document.createElement("div");
+        slot.className = "panel__slot";
+        const parts = (def.slot || "画面位").split("\n");
+        const b = document.createElement("b");
+        b.textContent = "画面 " + String(index + 1).padStart(2, "0");
+        const s = document.createElement("span");
+        s.textContent = parts.slice(1).join("　");
+        slot.appendChild(b);
+        if (parts[1]) slot.appendChild(s);
+        art.appendChild(slot);
+      }
+      el.appendChild(art);
+
+      const scrim = document.createElement("div");
+      scrim.className = "panel__scrim";
+      el.appendChild(scrim);
+    }
+
+    const tex = document.createElement("div");
+    tex.className = "panel__tex";
+    el.appendChild(tex);
+
+    /* 台词层 */
+    const wrap = document.createElement("div");
+    wrap.className = "panel__lines";
+    const lineEls = (def.lines || []).map((l) => {
+      const le = makeLine(l);
+      wrap.appendChild(le);
+      return le;
+    });
+    el.appendChild(wrap);
+
+    el._lines = lineEls;
+    return el;
+  }
+
+  function build() {
+    PAGES.forEach((page, pi) => {
+      const sec = document.createElement("section");
+      sec.className = "page";
+      sec.dataset.mood = page.mood || "paper";
+      sec.dataset.id = page.id;
+
+      const els = (page.panels || []).map((p, idx) => {
+        const el = makePanel(p, idx);
+        sec.appendChild(el);
+        return el;
+      });
+
+      sec._panels = els;
+      pagesEl.appendChild(sec);
+      pageEls.push(sec);
+    });
+
+    const panelCount = PAGES.reduce((n, p) => n + (p.panels || []).length, 0);
+    $("#bootMeta").textContent = PAGES.length + " 页 · " + panelCount + " 个画面 · 点击推进";
+  }
+
+  /* ---------------- 状态 ---------------- */
+
+  function paint() {
+    const page = pageEls[state.page];
+    if (!page) return;
+
+    pageEls.forEach((el) => el.classList.toggle("is-active", el === page));
+
+    /* 整页分格一起登场，靠 data-focus 指示镜头焦点 */
+    page._panels.forEach((el, i) => {
+      el.classList.add("is-in");
+      el.dataset.focus = i === state.panel ? "on" : "off";
+    });
+
+    page._panels.forEach((el, i) => {
+      const defs = linesOf(i);
+      const active = i === state.panel;
+      el._lines.forEach((ln, j) => {
+        const on = !!(active && (j === state.line || (j < state.line && defs[j] && defs[j].hold)));
+        ln.classList.toggle("is-in", on);
+      });
+    });
+
+    const seam = getComputedStyle(page).getPropertyValue("--seam").trim();
+    if (seam) frame.style.backgroundColor = seam;
+
+    updateHud();
+  }
+
+  function updateHud() {
+    const page = curPage();
+    const p = curPanels()[state.panel];
+
+    $("#chapter").textContent = "第 " + (state.page + 1) + " 页";
+    $("#shotTitle").textContent = page.title;
+
+    $("#count").textContent =
+      "P" + String(state.page + 1).padStart(2, "0") +
+      " · 画面 " + String(state.panel + 1).padStart(2, "0") + "/" + String(curPanels().length).padStart(2, "0");
+
+    $("#progress").style.width = ((state.page + 1) / PAGES.length) * 100 + "%";
+
+    const lastPanel = state.panel === curPanels().length - 1;
+    const lastLine = state.line >= linesOf(state.panel).length - 1;
+    const atEnd = state.page === PAGES.length - 1 && lastPanel && lastLine;
+
+    const next = $("#btnNext");
+    if (next && next.firstChild) next.firstChild.textContent = atEnd ? "已读完" : "继续";
+
+    const status = $("#liveStatus");
+    if (status) {
+      const defs = linesOf(state.panel);
+      const cur = defs[state.line];
+      status.textContent =
+        "第 " + (state.page + 1) + " 页，画面 " + (state.panel + 1) +
+        (cur ? "：" + (cur.who ? cur.who + "：" : "") + cur.text.replace(/\n/g, " ") : "");
+    }
+  }
+
+  /* ---------------- 推进 ---------------- */
+
+  function next() {
+    const defs = linesOf(state.panel);
+
+    if (state.line < defs.length - 1) {
+      state.line += 1;
+      paint();
+      reschedule();
+      return;
+    }
+
+    if (state.panel < curPanels().length - 1) {
+      enterPanel(state.panel + 1);
+      return;
+    }
+
+    if (state.page < PAGES.length - 1) {
+      enterPage(state.page + 1);
+      return;
+    }
+
+    stopAuto();
+  }
+
+  function prev() {
+    if (state.line > 0) {
+      state.line -= 1;
+      paint();
+      reschedule();
+      return;
+    }
+    if (state.panel > 0) {
+      enterPanel(state.panel - 1, true);
+      return;
+    }
+    if (state.page > 0) {
+      enterPage(state.page - 1, true);
+    }
+  }
+
+  function enterPanel(i, back) {
+    state.panel = Math.max(0, Math.min(curPanels().length - 1, i));
+    state.line = back ? Math.max(0, linesOf(state.panel).length - 1) : 0;
+    paint();
+    reschedule();
+  }
+
+  function enterPage(i, back) {
+    state.page = Math.max(0, Math.min(PAGES.length - 1, i));
+    const panels = curPanels();
+    state.panel = back ? panels.length - 1 : 0;
+    state.line = back ? Math.max(0, linesOf(state.panel).length - 1) : 0;
+
+    /* 重新入场：分格依次滑入，组版完成后各就各位 */
+    const els = pageEls[state.page]._panels;
+    els.forEach((el, i) => { el.classList.remove("is-in"); el.style.transitionDelay = (i * 70) + "ms"; });
+    void pageEls[state.page].offsetWidth;
+    paint();
+    window.setTimeout(() => els.forEach((el) => { el.style.transitionDelay = ""; }), 800);
+    reschedule();
+  }
+
+  /* ---------------- 自动播放 ---------------- */
+
+  function delay() {
+    const defs = linesOf(state.panel);
+    const cur = defs[state.line];
+    if (!cur) return 1500;
+    return Math.min(5200, 1300 + (cur.text || "").length * 100);
+  }
+
+  function reschedule() {
+    if ($("#btnAuto").getAttribute("aria-pressed") !== "true") return;
+    clearTimeout(autoTimer);
+    autoTimer = setTimeout(() => {
+      autoTimer = null;
+      next();
+      if ($("#btnAuto").getAttribute("aria-pressed") === "true" && !autoTimer) reschedule();
+    }, delay());
+  }
+
+  function stopAuto() {
+    clearTimeout(autoTimer);
+    autoTimer = null;
+    const btn = $("#btnAuto");
+    if (btn) btn.setAttribute("aria-pressed", "false");
+  }
+
+  function toggleAuto() {
+    const btn = $("#btnAuto");
+    const on = btn.getAttribute("aria-pressed") === "true";
+    btn.setAttribute("aria-pressed", on ? "false" : "true");
+    if (on) stopAuto();
+    else reschedule();
+  }
+
+  /* ---------------- 事件 ---------------- */
+
+  function bind() {
+    document.addEventListener("keydown", (e) => {
+      if (e.target instanceof HTMLButtonElement && (e.key === " " || e.key === "Enter")) return;
+
+      switch (e.key) {
+        case " ": case "ArrowRight": case "ArrowDown": case "PageDown": case "Enter":
+          e.preventDefault(); stopAuto(); next(); break;
+        case "ArrowLeft": case "ArrowUp": case "PageUp":
+          e.preventDefault(); stopAuto(); prev(); break;
+        case "Home":
+          e.preventDefault(); stopAuto(); enterPage(0); break;
+        case "End":
+          e.preventDefault(); stopAuto(); enterPage(PAGES.length - 1, true); break;
+      }
+    });
+
+    frame.addEventListener("click", (e) => {
+      if (e.target.closest("button")) return;
+      stopAuto();
+      next();
+    });
+
+    $("#btnNext").addEventListener("click", (e) => { e.stopPropagation(); stopAuto(); next(); });
+    $("#btnPrev").addEventListener("click", (e) => { e.stopPropagation(); stopAuto(); prev(); });
+    $("#btnAuto").addEventListener("click", (e) => { e.stopPropagation(); toggleAuto(); });
+
+    $("#btnMood").addEventListener("click", (e) => {
+      e.stopPropagation();
+      const btn = e.currentTarget;
+      const off = btn.getAttribute("aria-pressed") === "true";
+      btn.setAttribute("aria-pressed", off ? "false" : "true");
+      document.documentElement.dataset.motion = off ? "on" : "off";
+    });
+
+    let lock = 0;
+    window.addEventListener("wheel", (e) => {
+      if (!started) return;
+      const now = Date.now();
+      if (now - lock < 380) return;
+      if (Math.abs(e.deltaY) < 12) return;
+      lock = now;
+      stopAuto();
+      if (e.deltaY > 0) next(); else prev();
+    }, { passive: true });
+
+    let tx = 0, ty = 0;
+    frame.addEventListener("touchstart", (e) => {
+      tx = e.touches[0].clientX;
+      ty = e.touches[0].clientY;
+    }, { passive: true });
+
+    frame.addEventListener("touchend", (e) => {
+      const dx = e.changedTouches[0].clientX - tx;
+      const dy = e.changedTouches[0].clientY - ty;
+      if (Math.abs(dx) < 44 && Math.abs(dy) < 44) return;
+      stopAuto();
+      if (Math.abs(dx) > Math.abs(dy)) { dx < 0 ? next() : prev(); }
+      else { dy < 0 ? next() : prev(); }
+    }, { passive: true });
+  }
+
+  /* ---------------- 启动 ---------------- */
+
+  function start() {
+    started = true;
+    bootEl.classList.add("is-out");
+    window.setTimeout(() => { bootEl.hidden = true; }, 520);
+
+    const hash = decodeURIComponent(location.hash.slice(1));
+    const idx = hash ? PAGES.findIndex((p) => p.id === hash) : -1;
+    enterPage(idx > -1 ? idx : 0);
+
+    frame.focus({ preventScroll: true });
+  }
+
+  function init() {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      document.documentElement.dataset.motion = "off";
+      $("#btnMood").setAttribute("aria-pressed", "true");
+    }
+
+    build();
+    bind();
+
+    state.page = 0;
+    state.panel = 0;
+    state.line = 0;
+    paint();
+
+    $("#btnStart").addEventListener("click", start);
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", init);
+  } else {
+    init();
+  }
+})();
+
+</script>
+</body>
+</html>

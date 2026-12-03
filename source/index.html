@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="paper">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="动态漫画 · 不规则分格 · 台词逐句推进">
+<title>大学生活，正式开始。</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<div class="grain" aria-hidden="true"></div>
+
+<div class="boot" id="boot">
+  <div class="boot__card">
+    <p class="boot__kicker">DYNAMIC COMIC</p>
+    <h1 class="boot__title">大学生活<br><span>正式开始</span></h1>
+    <p class="boot__meta" id="bootMeta">—</p>
+    <div class="boot__actions">
+      <button class="btn btn--primary" id="btnStart" type="button">开始</button>
+    </div>
+    <p class="boot__note">点击画面或按空格推进台词。含闪动画面，可在右上角关闭动效。</p>
+  </div>
+</div>
+
+<main class="stage" id="stage">
+  <p class="sr-only" id="liveStatus" role="status" aria-live="polite"></p>
+
+  <div class="frame" id="frame" tabindex="-1">
+    <div class="pages" id="pages"></div>
+    <div class="frame__edge" aria-hidden="true"></div>
+  </div>
+
+  <header class="hud hud--top">
+    <div class="hud__id">
+      <span class="hud__chapter" id="chapter">第 1 页</span>
+      <span class="hud__title" id="shotTitle"></span>
+    </div>
+    <div class="hud__tools">
+      <button class="chip" id="btnMood" type="button" aria-pressed="false">弱动效</button>
+      <button class="chip" id="btnAuto" type="button" aria-pressed="false">自动</button>
+    </div>
+  </header>
+
+  <footer class="hud hud--bottom">
+    <div class="bar" aria-hidden="true"><i id="progress"></i></div>
+    <div class="hud__nav">
+      <span class="count" id="count">01 / 01</span>
+      <button class="chip chip--nav" id="btnPrev" type="button" aria-label="上一句">上一句</button>
+      <button class="chip chip--next" id="btnNext" type="button">继续<span class="chip__hint">空格 / 点击</span></button>
+    </div>
+  </footer>
+</main>
+
+<script src="js/data.js"></script>
+<script src="js/engine.js"></script>
+</body>
+</html>
