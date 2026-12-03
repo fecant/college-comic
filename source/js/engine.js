@@ -30,6 +30,25 @@
 
   /* ---------------- 渲染 ---------------- */
 
+  /* 入场方向：取格子离版面哪条边最近，就从那边推进来 */
+  function inferFrom(def) {
+    const cx = (def.x || 0) + (def.w == null ? 50 : def.w) / 2;
+    const cy = (def.y || 0) + (def.h == null ? 50 : def.h) / 2;
+    const edge = { top: cy, bottom: 100 - cy, left: cx, right: 100 - cx };
+    let best = "bottom", min = Infinity;
+    Object.keys(edge).forEach((k) => {
+      if (edge[k] < min) { min = edge[k]; best = k; }
+    });
+    return best;
+  }
+
+  const FROM_VEC = {
+    top:    ["0", "-15%"],
+    bottom: ["0", "15%"],
+    left:   ["-15%", "0"],
+    right:  ["15%", "0"],
+  };
+
   function makeLine(def) {
     const el = document.createElement("div");
     el.className = "line line--" + (def.t || "caption");
@@ -63,7 +82,7 @@
     el.dataset.mood = def.mood || curPage().mood || "paper";
     el.dataset.shape = def.shape || "rect";
     if (def.scrim) el.dataset.scrim = "on";
-    if (!def.art && !def.cells && !def.bare) el.dataset.empty = "on";
+    if (!def.art && !def.bare) el.dataset.empty = "on";
     if (def.fit) el.dataset.fit = def.fit;
 
     el.style.setProperty("--x", def.x || 0);
@@ -73,10 +92,9 @@
     el.style.setProperty("--z", def.z || 1);
     if (def.ts) el.style.setProperty("--ts", def.ts);
 
-    const dirs = [[0, 14], [0, -12], [16, 0], [-16, 0]];
-    const d = dirs[(index + state.page) % dirs.length];
-    el.style.setProperty("--fx", d[0] + "px");
-    el.style.setProperty("--fy", d[1] + "px");
+    const vec = FROM_VEC[def.from] || FROM_VEC[inferFrom(def)] || FROM_VEC.bottom;
+    el.style.setProperty("--fx", vec[0]);
+    el.style.setProperty("--fy", vec[1]);
 
     /* 画面层 */
     if (!def.bare) {
@@ -167,19 +185,29 @@
 
     pageEls.forEach((el) => el.classList.toggle("is-active", el === page));
 
-    /* 整页分格一起登场，靠 data-focus 指示镜头焦点 */
+    /* 分格逐个登场：放行到当前格，后面的格子先留一层暗底轮廓 */
     page._panels.forEach((el, i) => {
-      el.classList.add("is-in");
+      el.classList.toggle("is-in", i <= state.panel);
       el.dataset.focus = i === state.panel ? "on" : "off";
     });
 
     page._panels.forEach((el, i) => {
       const defs = linesOf(i);
       const active = i === state.panel;
+      const done = i < state.panel;
+      const last = defs.length - 1;
+
+      let busy = false;
       el._lines.forEach((ln, j) => {
-        const on = !!(active && (j === state.line || (j < state.line && defs[j] && defs[j].hold)));
-        ln.classList.toggle("is-in", on);
+        let on = false;
+        if (active) on = j === state.line || (j < state.line && defs[j] && defs[j].hold);
+        else if (done) on = j === last;   /* 读过的格子停在最后一句，不留空窗 */
+        ln.classList.toggle("is-in", !!on);
+        if (on) busy = true;
       });
+
+      /* 有台词时把画面说明压下去，免得跟气泡抢位置 */
+      el.dataset.busy = busy ? "on" : "off";
     });
 
     const seam = getComputedStyle(page).getPropertyValue("--seam").trim();
@@ -272,12 +300,11 @@
     state.panel = back ? panels.length - 1 : 0;
     state.line = back ? Math.max(0, linesOf(state.panel).length - 1) : 0;
 
-    /* 重新入场：分格依次滑入，组版完成后各就各位 */
+    /* 重新入场：先全部收起，让第一格重新滑入；其余格子靠点击逐格填入 */
     const els = pageEls[state.page]._panels;
-    els.forEach((el, i) => { el.classList.remove("is-in"); el.style.transitionDelay = (i * 70) + "ms"; });
+    els.forEach((el) => el.classList.remove("is-in"));
     void pageEls[state.page].offsetWidth;
     paint();
-    window.setTimeout(() => els.forEach((el) => { el.style.transitionDelay = ""; }), 800);
     reschedule();
   }
 

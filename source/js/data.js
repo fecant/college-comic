@@ -72,10 +72,10 @@
           {
             x: 42, y: 56, w: 58, h: 44, shape: "slant", mood: "dusk",
             art: null,
-            slot: "幻想：夕阳下与黑发少女并坐交谈\n两侧留白给两句对白",
+            slot: "幻想：夕阳下与黑发少女并坐交谈\n人物靠右，左下留给两句对白",
             lines: [
               { t: "tag", text: "设想", at: "tl" },
-              { t: "bubble", who: "少女", text: "你以后想成为一个什么样的人？", at: "br" },
+              { t: "bubble", who: "少女", text: "你以后想成为一个什么样的人？", at: "bl" },
               { t: "bubble", who: "主角", text: "一个不后悔的人。", at: "bl" },
             ],
           },
@@ -156,7 +156,6 @@
             art: null,
             slot: "恶友脸部特写：黑眼圈、诡异笑容、高反差\n四句对白在这张脸上来回",
             lines: [
-              { t: "tag", text: "恶友", at: "tl" },
               { t: "bubble", who: "恶友", text: "刚从高中毕业，以为大学能够拯救自己一生的表情。", at: "bl" },
               { t: "bubble", who: "主角", text: "你这家伙……", at: "br" },
               { t: "bubble", who: "恶友", text: "我说错了吗？", at: "bl" },

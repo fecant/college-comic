@@ -20,7 +20,7 @@
   --ease-pop: cubic-bezier(.34, 1.56, .64, 1);
   --t-fast: .16s;
   --t-line: .22s;
-  --t-panel: .38s;
+  --t-panel: .44s;
 
   --seam: #12110F;
   --board: #EFEADB;
@@ -55,10 +55,10 @@
 }
 
 [data-mood="night"] {
-  --seam: #0B0D11; --board: #1A1F27;
+  --seam: #0B0D11; --board: #222A35;
   --ink: #05060A; --ink-2: #B9BCC4; --ink-3: #787C86;
   --accent: #14E0F0;
-  --slot-line: rgba(233, 230, 221, .28); --slot-fill: rgba(233, 230, 221, .05);
+  --slot-line: rgba(233, 230, 221, .34); --slot-fill: rgba(233, 230, 221, .05);
   --caption-bg: #E9E6DD; --caption-ink: #0B0D11;
   --bubble-bg: #E9E6DD; --bubble-ink: #0B0D11;
   --inner-bg: #000000; --inner-ink: #E9E6DD;
@@ -189,19 +189,39 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
   height: calc(var(--h) * 1% - var(--g) * 2);
   z-index: var(--z, 1);
   overflow: hidden;
-  background: var(--board);
-  opacity: 0;
-  transform: translate(var(--fx, 0), var(--fy, 12px)) scale(1.015);
-  transition: opacity var(--t-panel) var(--ease-out),
-              transform var(--t-panel) var(--ease-out),
-              filter .4s var(--ease-out);
-  --g: 4px;
+  background: var(--ghost, rgba(255, 255, 255, .055));
+  box-shadow: inset 0 0 0 1px var(--ghost-line, rgba(255, 255, 255, .17));
+  --g: 5px;
+  transform: scale(.985);
+  transition: transform var(--t-panel) var(--ease-out),
+              background-color var(--t-panel) linear,
+              box-shadow var(--t-panel) linear,
+              filter .45s var(--ease-out);
 }
 
-.panel.is-in { opacity: 1; transform: none; }
+/* 出场：格子从一圈线变成实体画面 */
+.panel[data-mood="paper"],
+.panel[data-mood="dusk"] {
+  --ghost: rgba(244, 240, 228, .115);
+  --ghost-line: rgba(244, 240, 228, .2);
+}
 
-/* 非当前格压暗：镜头焦点跟着台词走 */
-.panel.is-in[data-focus="off"] { filter: brightness(.7) saturate(.85); }
+.panel.is-in {
+  background: var(--board);
+  box-shadow: none;
+  transform: none;
+}
+
+/* 还没出场：格子里什么都不显示，版面上只留分格轮廓 */
+.panel:not(.is-in) .panel__art,
+.panel:not(.is-in) .panel__tex,
+.panel:not(.is-in) .panel__lines { opacity: 0; }
+
+/* 焦点：当前格在位，其余格退后一档（缩一点、压暗），代替翻页做视觉引导 */
+.panel.is-in[data-focus="off"] {
+  transform: scale(.992);
+  filter: brightness(.9) saturate(.94);
+}
 
 .panel[data-shape="slant"]   { clip-path: polygon(0 0, 100% 0, 100% 100%, 4% 100%); }
 .panel[data-shape="slant-r"] { clip-path: polygon(0 0, 100% 0, 96% 100%, 0 100%); }
@@ -210,22 +230,35 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .panel[data-shape="notch"]   { clip-path: polygon(0 0, 100% 0, 100% calc(100% - 8%), 0 100%); }
 .panel[data-shape="tilt"]    { clip-path: polygon(0 3%, 100% 0, 100% 97%, 0 100%); }
 
-.panel__art { position: absolute; inset: 0; z-index: 1; display: grid; place-items: center; background: var(--board); }
+/* 画面层：从版面外侧推入，落定时微微收一档，像镜头对上焦 */
+.panel__art {
+  position: absolute; inset: 0; z-index: 1;
+  display: grid; place-items: center; background: var(--board);
+  transform: translate(var(--fx, 0), var(--fy, 0)) scale(1.035);
+  transition: transform .58s var(--ease-out), opacity .38s linear;
+}
+
+.panel.is-in .panel__art { transform: none; }
 
 .panel__art img { width: 100%; height: 100%; object-fit: contain; display: block; }
 .panel[data-fit="cover"] .panel__art img { object-fit: cover; }
 
+/* 未放素材时的占位：贴着内容走的一小块，不铺满整格 —— 铺满会让人以为画面已经满了 */
 .panel__slot {
-  display: flex; flex-direction: column; align-items: flex-end; justify-content: flex-start;
-  gap: 2px; padding: 10px; text-align: right;
-  border: 1.5px dashed var(--slot-line); background: var(--slot-fill);
-  color: var(--ink-3); font-size: 9.5px; line-height: 1.5; letter-spacing: .03em;
-  width: calc(100% - 12px); height: calc(100% - 12px); overflow: hidden;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 3px; padding: 8px 12px; text-align: center;
+  border: 1.5px dashed var(--slot-line); background: transparent;
+  color: var(--ink-3); font-size: 9.5px; line-height: 1.55; letter-spacing: .03em;
+  width: max-content; max-width: 76%; max-height: 56%;
+  overflow: hidden; text-wrap: balance;
+  transition: opacity .3s linear;
 }
+
+.panel[data-busy="on"] .panel__slot { opacity: 0; }
 
 .panel__slot b {
   font-size: 10px; letter-spacing: .1em; color: var(--ink-2); font-weight: 700;
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%;
+  white-space: nowrap;
 }
 
 /* 四连小格：一个分格切成若干竖条，用来做蒙太奇 */
@@ -247,6 +280,8 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 }
 
 .panel[data-scrim="on"] .panel__scrim { opacity: 1; }
+.panel:not(.is-in)[data-scrim="on"] .panel__scrim { opacity: 0; }
+.panel__scrim { transition: opacity var(--t-panel) linear; }
 
 .panel__tex {
   position: absolute; inset: 0; z-index: 3; pointer-events: none;
@@ -277,11 +312,11 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 
 .line.is-in { opacity: 1; transform: none; }
 
-.line[data-at="tl"] { top: 5%; left: 5%; }
-.line[data-at="tr"] { top: 5%; right: 5%; }
-.line[data-at="bl"] { bottom: 6%; left: 5%; }
-.line[data-at="br"] { bottom: 6%; right: 5%; }
-.line[data-at="bc"] { left: 0; right: 0; bottom: 6%; width: fit-content; margin-inline: auto; }
+.line[data-at="tl"] { top: max(5%, 9px); left: max(5%, 10px); }
+.line[data-at="tr"] { top: max(5%, 9px); right: max(5%, 10px); }
+.line[data-at="bl"] { bottom: max(6%, 11px); left: max(5%, 10px); }
+.line[data-at="br"] { bottom: max(6%, 11px); right: max(5%, 10px); }
+.line[data-at="bc"] { left: 0; right: 0; bottom: max(6%, 11px); width: fit-content; margin-inline: auto; }
 .line[data-at="mc"] { left: 0; right: 0; top: 50%; width: fit-content; margin-inline: auto; }
 
 .line--caption {
@@ -405,21 +440,24 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 /* ---------- 8. 动效开关 ---------- */
 [data-motion="off"] .line,
 [data-motion="off"] .panel,
+[data-motion="off"] .panel__art,
 [data-motion="off"] .panel__art img {
   animation: none !important;
   transition: none !important;
 }
 
-[data-motion="off"] .panel { transform: none; opacity: 0; }
-[data-motion="off"] .panel.is-in { opacity: 1; }
+[data-motion="off"] .panel,
+[data-motion="off"] .panel.is-in,
+[data-motion="off"] .panel__art { transform: none; }
 [data-motion="off"] .line { transform: none; }
 [data-motion="off"] .line--sfx { transform: rotate(var(--rot, 0deg)); }
-[data-motion="off"] .panel.is-in[data-focus="off"] { filter: brightness(.7) saturate(.85); }
+[data-motion="off"] .panel.is-in[data-focus="off"] { filter: brightness(.9) saturate(.94); }
 
 @media (prefers-reduced-motion: reduce) {
-  .line, .panel, .boot, .bar i { animation: none !important; transition: none !important; }
-  .panel { transform: none; opacity: 0; }
-  .panel.is-in { opacity: 1; }
+  .line, .panel, .panel__art, .boot, .bar i {
+    animation: none !important; transition: none !important;
+  }
+  .panel, .panel.is-in, .panel__art { transform: none; }
   .line { transform: none; }
 }
 
@@ -436,13 +474,13 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
   .stage { padding: var(--s2) var(--s3); }
   .frame { width: 100%; aspect-ratio: 3 / 4; }
   .pages { inset: 4px; }
-  .panel { --g: 3px; }
+  .panel { --g: 4px; }
 
   .line--caption, .line--inner { font-size: 10px; line-height: 1.6; padding: .52em .64em; }
   .line--bubble { font-size: 10.5px; padding: .52em .68em; border-width: 2px; }
   .line--tag { font-size: 8px; letter-spacing: .1em; }
   .line--sfx { -webkit-text-stroke-width: 1.5px; }
-  .panel__slot { font-size: 7.5px; padding: 5px; }
+  .panel__slot { font-size: 8px; padding: 5px 7px; max-width: 82%; }
   .panel__slot b { font-size: 8px; }
 
   .chip__hint { display: none; }
